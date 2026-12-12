@@ -37,15 +37,21 @@ public class SeckillConsumer {
             return; // 无法解析的消息直接丢弃
         }
 
+        // 老格式消息（没有雪花 orderId）无法幂等落库，直接丢弃
+        if (msg.orderId() == null) {
+            return;
+        }
+        String orderNo = Long.toString(msg.orderId());
+
         // 幂等第一层：Redis 去重，防止重复消费
-        String idemKey = CONSUMED_KEY + msg.orderNo();
+        String idemKey = CONSUMED_KEY + orderNo;
         Boolean first = redis.opsForValue().setIfAbsent(idemKey, "1", Duration.ofHours(24));
         if (!Boolean.TRUE.equals(first)) {
             return;
         }
 
         // 幂等第二层：DB 唯一键兜底
-        if (orderRepository.existsByOrderNo(msg.orderNo())) {
+        if (orderRepository.existsByOrderNo(orderNo)) {
             return;
         }
 
@@ -57,7 +63,8 @@ public class SeckillConsumer {
 
         Goods goods = goodsRepository.findById(msg.goodsId()).orElse(null);
         SeckillOrder order = SeckillOrder.builder()
-                .orderNo(msg.orderNo())
+                .id(msg.orderId())
+                .orderNo(orderNo)
                 .userId(msg.userId())
                 .goodsId(msg.goodsId())
                 .goodsName(goods == null ? "" : goods.getName())

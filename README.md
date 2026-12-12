@@ -12,6 +12,7 @@
 | RabbitMQ 3.13 | 异步削峰、解耦 |
 | Sentinel 1.8.8 | QPS 限流 + 异常比例熔断降级 |
 | JWT（jjwt 0.12） | 无状态登录鉴权 |
+| 雪花算法（自研 64 位） | 订单 ID / 订单号，多实例下全局唯一且趋势递增 |
 
 ## 目录结构
 
@@ -19,6 +20,7 @@
 seckill/
 ├── docker-compose.yml          # MySQL + Redis + RabbitMQ
 ├── sql/init.sql                # 建表 + 种子商品
+├── sql/migrate-snowflake-order-id.sql  # 存量库升级：订单主键改为雪花 ID
 ├── scripts/load-test.ps1       # 并发压测脚本
 └── src/main/java/com/example/seckill/
     ├── config/                 # RabbitMQ / Web拦截器 / Sentinel规则
@@ -88,6 +90,7 @@ Invoke-RestMethod -Uri http://localhost:8080/api/orders -Method Get `
 | 原子预减库存 | Redis Lua 脚本 `get→判断→decr` 原子执行，快速失败不打 DB | `SeckillService` |
 | 防重复下单 | 用户+商品维度的 SETNX，10 分钟 TTL | `SeckillService` |
 | MQ 削峰 | 下单请求投递 MQ，消费者异步落库 | `SeckillService` / `SeckillConsumer` |
+| 雪花 ID | 订单主键与订单号由 `SnowflakeIdGenerator` 生成：41 位时间戳 + 5 位机房 + 5 位机器 + 12 位序列，趋势递增、多实例不撞号 | `SnowflakeIdGenerator` |
 | 消息幂等 | Redis 去重 + DB 唯一键双保险 | `SeckillConsumer` |
 | 防超卖 | SQL `UPDATE ... WHERE stock > 0` 原子扣减 | `GoodsRepository.deductStock` |
 | 限流熔断 | Sentinel QPS 限流 + 异常比例熔断降级 | `SentinelConfig` |
@@ -111,5 +114,7 @@ SELECT COUNT(*) FROM t_seckill_order;                -- 应等于初始库存 10
 
 - 密码采用「随机盐 + SHA-256」讲清原理；生产建议换 BCrypt/Argon2。
 - 演示用 JWT 密钥在 `application.yml`，生产务必更换。
+- 订单主键走雪花 ID（19 位），超过 JS `Number` 安全范围，接口已把 `id` 序列化成字符串返回；多实例部署时每个实例要用 `SNOWFLAKE_WORKER_ID`（0~31）区分机器号。
+- 已经用旧版 `init.sql` 建过表的环境，执行一次 `sql/migrate-snowflake-order-id.sql` 去掉订单主键的自增属性即可，历史数据不用迁。
 - `DataInitializer` 每次启动会清空 `seckill:*` 缓存并重载库存，方便反复演示。
 - 项目刻意使用 JdbcTemplate + 原生 SQL，方便看清每条 SQL 的索引与原子性；可按需替换为 MyBatis/JPA。
