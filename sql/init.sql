@@ -27,8 +27,9 @@ CREATE TABLE IF NOT EXISTS t_goods (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品表';
 
 CREATE TABLE IF NOT EXISTS t_seckill_order (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    order_no VARCHAR(64) NOT NULL UNIQUE COMMENT '订单号',
+    -- 主键不再用 AUTO_INCREMENT：由应用侧雪花算法生成，多实例/分库分表下依然全局唯一
+    id BIGINT NOT NULL PRIMARY KEY COMMENT '雪花ID，同时作为订单号',
+    order_no VARCHAR(64) NOT NULL UNIQUE COMMENT '订单号（雪花ID的十进制字符串，保留独立字段便于对外展示与换号策略）',
     user_id BIGINT NOT NULL COMMENT '用户ID',
     goods_id BIGINT NOT NULL COMMENT '商品ID',
     goods_name VARCHAR(128) COMMENT '商品名快照',

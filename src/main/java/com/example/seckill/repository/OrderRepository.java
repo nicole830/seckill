@@ -30,9 +30,9 @@ public class OrderRepository {
 
     public int insert(SeckillOrder order) {
         return jdbc.update(
-                "INSERT INTO t_seckill_order(order_no, user_id, goods_id, goods_name, price, status) "
-                        + "VALUES(?,?,?,?,?,?)",
-                order.getOrderNo(), order.getUserId(), order.getGoodsId(),
+                "INSERT INTO t_seckill_order(id, order_no, user_id, goods_id, goods_name, price, status) "
+                        + "VALUES(?,?,?,?,?,?,?)",
+                order.getId(), order.getOrderNo(), order.getUserId(), order.getGoodsId(),
                 order.getGoodsName(), order.getPrice(), order.getStatus());
     }
 

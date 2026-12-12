@@ -25,6 +25,11 @@ jwt:
   secret: seckill-demo-jwt-secret-key-please-change-in-production-0123456789
   expire-seconds: 7200
 
+snowflake:
+  # 多实例部署时每个实例必须配置不同的机器号(0~31)，否则可能生成重复 ID
+  worker-id: ${SNOWFLAKE_WORKER_ID:0}
+  datacenter-id: ${SNOWFLAKE_DATACENTER_ID:0}
+
 logging:
   level:
     com.example.seckill: info

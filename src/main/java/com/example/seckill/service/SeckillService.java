@@ -8,6 +8,7 @@ import com.example.seckill.dto.ApiResult;
 import com.example.seckill.dto.SeckillMessage;
 import com.example.seckill.dto.SeckillResult;
 import com.example.seckill.entity.Goods;
+import com.example.seckill.util.SnowflakeIdGenerator;
 import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * 秒杀核心流程：
@@ -49,6 +49,7 @@ public class SeckillService {
     private final StringRedisTemplate redis;
     private final RabbitTemplate rabbitTemplate;
     private final ObjectMapper objectMapper;
+    private final SnowflakeIdGenerator idGenerator;
 
     public ApiResult<SeckillResult> seckill(Long userId, Long goodsId) {
         Entry entry = null;
@@ -83,10 +84,12 @@ public class SeckillService {
             }
 
             // 投递 MQ 异步创建订单，实现削峰解耦
-            String orderNo = UUID.randomUUID().toString().replace("-", "");
+            // 订单号在这里就用雪花 ID 定好：后续 DB 落库、幂等去重都认这一个标识
+            long orderId = idGenerator.nextId();
+            String orderNo = Long.toString(orderId);
             try {
                 String json = objectMapper.writeValueAsString(
-                        new SeckillMessage(orderNo, userId, goodsId));
+                        new SeckillMessage(orderId, userId, goodsId));
                 rabbitTemplate.convertAndSend(
                         RabbitMqConfig.SECKILL_EXCHANGE,
                         RabbitMqConfig.SECKILL_ROUTING_KEY,
